@@ -106,14 +106,34 @@ def git(*args):
     ]
     run(["git", *identity, *args], check=True)
 
+def without_nulls(value, unset=(None,)):
+    """Return JSON data without the fields that hold an unset value, at any depth."""
+    if isinstance(value, dict):
+        items = ((key, without_nulls(item, unset)) for key, item in value.items())
+        return {key: item for key, item in items if item not in unset}
+    if isinstance(value, list):
+        return [item for item in (without_nulls(item, unset) for item in value) if item not in unset]
+    return value
+
+def write_manifest(output):
+    """Write the staged app's manifest to output with the packaging toolkit, without its unset fields."""
+    from splunk_release.package import slim
+
+    staged = STAGE / MANIFEST.name
+    if not staged.exists():
+        slim("generate-manifest", str(STAGE), "-o", str(staged))
+    slim("generate-manifest", "--update", str(STAGE), "-o", str(output))
+    data = without_nulls(json.loads(output.read_text(encoding="utf-8")))
+    # Outside info, an empty list or object can be a setting.
+    data["info"] = without_nulls(data["info"], (None, {}, []))
+    output.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
 def generate_manifest():
-    """Regenerate package/app.manifest with the packaging toolkit."""
-    from splunk_release.package import slim, stage
+    """Regenerate package/app.manifest."""
+    from splunk_release.package import stage
 
     stage()
-    if not (STAGE / MANIFEST.name).exists():
-        slim("generate-manifest", str(STAGE), "-o", str(STAGE / MANIFEST.name))
-    slim("generate-manifest", "--update", str(STAGE), "-o", str(MANIFEST))
+    write_manifest(MANIFEST)
 
 def bump():
     from splunk_release.package import app_conf_required, sort_confs

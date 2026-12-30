@@ -33,6 +33,9 @@ A bump starts from the higher of the target version and the feed versions. It se
 `[id]`, regenerates `app.manifest`, commits and pushes. That run skips packaging and later stages. The pushed commit
 starts a new run that validates the package.
 
+A generated `app.manifest` leaves out unset fields. When the app repository has none, the package step generates one
+inside the package only.
+
 | Commit message contains | Bump |
 | --- | --- |
 | `[major]` | Major. Minor and patch reset to zero. |

@@ -6,7 +6,7 @@ import shutil
 from pathlib import Path
 
 from splunk_release.azure import log, run
-from splunk_release.version import APP, DIST, SRC, STAGE, highest
+from splunk_release.version import APP, DIST, MANIFEST, SRC, STAGE, highest, write_manifest
 
 # Exclude hidden files, bytecode, and tests from the package.
 EXCLUDE = shutil.ignore_patterns(".*", "__pycache__", "*.pyc", "*.pyo", "tests")
@@ -96,5 +96,7 @@ def package():
     sort_confs(SRC)
     app_conf_required(SRC, APP)
     stage()
+    if not (STAGE / MANIFEST.name).exists():
+        write_manifest(STAGE / MANIFEST.name)
     DIST.mkdir(parents=True, exist_ok=True)
     slim("package", str(STAGE), "-o", str(DIST))
