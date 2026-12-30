@@ -58,11 +58,37 @@ def check_package():
         )
 
 
+def check_repair_manifest():
+    # An empty manifest is removed, a BOM is stripped, and any other content stays for slim to check.
+    valid = b'{"schemaVersion": "2.0.0"}'
+    bom = b"\xef\xbb\xbf"
+    cases = [(b"", None), (b" \r\n", None), (bom, None), (b"{}\n", None),
+             (bom + valid, valid), (valid, valid), (b'{"info": ', b'{"info": ')]
+    for before, after in cases:
+        with tempfile.TemporaryDirectory() as tmp:
+            src, stage = Path(tmp, "package"), Path(tmp, "build", "my_ta")
+            src.mkdir()
+            (src / "app.manifest").write_bytes(before)
+            with (
+                patch("splunk_release.package.SRC", src),
+                patch("splunk_release.package.STAGE", stage),
+                redirect_stdout(io.StringIO()) as out,
+            ):
+                package.stage()
+            staged = stage / "app.manifest"
+            assert (staged.read_bytes() if staged.exists() else None) == after, before
+            assert bool(out.getvalue()) == (before != after), before
+
+
 class PackageTests(TestCase):
     def test_package(self):
         check_package()
 
+    def test_repair_manifest(self):
+        check_repair_manifest()
+
 
 if __name__ == "__main__":
     check_package()
+    check_repair_manifest()
     print("ok")
