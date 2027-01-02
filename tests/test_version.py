@@ -86,6 +86,7 @@ def check_write_manifest():
                  "classification": {"intendedAudience": None, "categories": []}, "license": {"name": None}},
         "dependencies": {"other_ta": {"version": "*", "package": None, "optional": False}, "third_ta": {}},
         "tasks": None,
+        "supportedDeployments": ["*"],
         "targetWorkloads": [],
     }
     with tempfile.TemporaryDirectory() as tmp:
@@ -104,6 +105,7 @@ def check_write_manifest():
             "schemaVersion": "2.0.0",
             "info": {"title": "Zoë", "id": {"name": "my_ta"}, "author": [{"name": "me"}]},
             "dependencies": {"other_ta": {"version": "*", "optional": False}, "third_ta": {}},
+            "supportedDeployments": ["*"],
             "targetWorkloads": [],
         }
 
