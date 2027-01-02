@@ -1,11 +1,12 @@
 """Stage and package the Splunk app."""
 
+import codecs
 import os
 import shutil
 from pathlib import Path
 
 from splunk_release.azure import log, run
-from splunk_release.version import APP, DIST, SRC, STAGE, highest
+from splunk_release.version import APP, DIST, MANIFEST, SRC, STAGE, highest, write_manifest
 
 # Exclude hidden files, bytecode, and tests from the package.
 EXCLUDE = shutil.ignore_patterns(".*", "__pycache__", "*.pyc", "*.pyo", "tests")
@@ -70,6 +71,20 @@ def stage():
     """Copy package/ to build/<app>; slim requires the folder and tarball root to match the app id."""
     shutil.rmtree(STAGE.parent, ignore_errors=True)
     shutil.copytree(SRC, STAGE, ignore=EXCLUDE)
+    repair_manifest(STAGE / "app.manifest")
+
+def repair_manifest(path):
+    """Remove a UTF-8 BOM, which slim rejects, and remove an empty manifest so slim generates one."""
+    if not path.is_file():
+        return
+    data = path.read_bytes()
+    text = data.removeprefix(codecs.BOM_UTF8)
+    if text.strip() in (b"", b"{}"):
+        path.unlink()
+        log("warning", "package/app.manifest is empty: generated from app.conf")
+    elif text != data:
+        path.write_bytes(text)
+        log("warning", "package/app.manifest starts with a UTF-8 BOM: removed for packaging")
 
 def slim(*args):
     # Pass one entry per case-folded environment key.
@@ -81,5 +96,7 @@ def package():
     sort_confs(SRC)
     app_conf_required(SRC, APP)
     stage()
+    if not (STAGE / MANIFEST.name).exists():
+        write_manifest(STAGE / MANIFEST.name)
     DIST.mkdir(parents=True, exist_ok=True)
     slim("package", str(STAGE), "-o", str(DIST))

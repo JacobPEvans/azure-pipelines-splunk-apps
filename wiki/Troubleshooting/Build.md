@@ -32,6 +32,17 @@ prints the skip and runs every stage. This pair of runs is expected.
 A pull request run sets both rows to one above the higher version and commits `app.conf`. On `main`, the package
 uses the higher version. To fix the file on `main`, open any pull request for the app.
 
+## `slim package` prints `Failed to load app manifest`
+
+**Symptom:** `slim package` also prints `A value of type String is required for manifest.schemaVersion`.
+
+`package/app.manifest` in the app repository is not valid JSON. The package step repairs an empty file and a UTF-8
+BOM. It does not repair other JSON errors.
+
+1. Read the end of the `Failed to load app manifest` line. It gives the reason, line and column.
+2. Fix that JSON error in `package/app.manifest`. If the file has no settings to keep, delete it: the package step
+   generates one from `app.conf`.
+
 ## Sorting moves comments
 
 Add `KSCONF-NO-SORT` to the file comment, then rerun the build.

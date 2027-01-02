@@ -3,6 +3,7 @@
 from unittest import TestCase
 
 import io
+import json
 import os
 import tempfile
 from contextlib import redirect_stdout
@@ -77,11 +78,47 @@ def check_version():
         assert "my_ta 1.4.9 is not in the splunk-apps feed" in output.getvalue()
 
 
+def check_write_manifest():
+    # Unset fields go; set values, false, and empty settings outside info stay.
+    full = {
+        "schemaVersion": "2.0.0",
+        "info": {"title": "Zoë", "id": {"group": None, "name": "my_ta"}, "author": [{"name": "me", "email": None}],
+                 "classification": {"intendedAudience": None, "categories": []}, "license": {"name": None}},
+        "dependencies": {"other_ta": {"version": "*", "package": None, "optional": False}, "third_ta": {}},
+        "tasks": None,
+        "supportedDeployments": ["*"],
+        "targetWorkloads": [],
+    }
+    with tempfile.TemporaryDirectory() as tmp:
+        stage, output = Path(tmp, "build"), Path(tmp, "app.manifest")
+        stage.mkdir()
+
+        def slim(*args):
+            Path(args[-1]).write_text(json.dumps(full), encoding="utf-8")
+
+        with patch.object(version_module, "STAGE", stage), patch("splunk_release.package.slim", side_effect=slim) as run:
+            version_module.write_manifest(output)
+            version_module.write_manifest(output)
+        # The first call generates the missing staged manifest; both calls update.
+        assert ["--update" in call.args for call in run.call_args_list] == [False, True, True]
+        assert json.loads(output.read_text(encoding="utf-8")) == {
+            "schemaVersion": "2.0.0",
+            "info": {"title": "Zoë", "id": {"name": "my_ta"}, "author": [{"name": "me"}]},
+            "dependencies": {"other_ta": {"version": "*", "optional": False}, "third_ta": {}},
+            "supportedDeployments": ["*"],
+            "targetWorkloads": [],
+        }
+
+
 class VersionTests(TestCase):
     def test_version(self):
         check_version()
 
+    def test_write_manifest(self):
+        check_write_manifest()
+
 
 if __name__ == "__main__":
     check_version()
+    check_write_manifest()
     print("ok")
